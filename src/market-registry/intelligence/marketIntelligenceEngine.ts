@@ -192,7 +192,7 @@ export class SovereignMarketIntelligenceEngine {
       market_structure: structure,
       freshness_status: freshness.status,
       observation_timestamp: timestamp,
-      freshness_ttl_seconds: freshness.ttl_seconds,
+      freshness_ttl_seconds: freshness.ttlSeconds,
       is_stale: freshness.isStale,
       is_fixture: origin === 'LOCAL_FIXTURE',
       evidence_origin: origin,

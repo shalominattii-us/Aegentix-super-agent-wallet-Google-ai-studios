@@ -158,7 +158,7 @@ export async function runUnitTests(): Promise<{ passed: number; failed: number }
   assert(uphGold.orderbook_verified_at === null, 'Uphold orderbook_verified_at must be null');
   assert(uphGold.withdrawal_supported === null, 'Critical invariant: Uphold withdrawal_supported must be preserved as null');
   assert(uphGold.instrument_eligibility.asset_approval_authority === 'COMMODITY_BAILMENT_CONTRACT', 'Gold must have COMMODITY_BAILMENT_CONTRACT authority');
-  assert(uphGold.instrument_eligibility.eligibility_notes?.includes("Brink's"), "Eligibility notes must mention Brink's bailment storage");
+  assert(Boolean(uphGold.instrument_eligibility.eligibility_notes?.includes("Brink's")), "Eligibility notes must mention Brink's bailment storage");
   assert(uphGold.us_eligibility === 'us_excluding_ny', 'Uphold is prohibited in NY');
   passed++;
   console.log('  [PASS] 1.8: Uphold conversion desk ticker & Brink\'s vaulted gold entitlement verified.');

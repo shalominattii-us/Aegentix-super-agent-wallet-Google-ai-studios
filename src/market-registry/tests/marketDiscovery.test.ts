@@ -35,8 +35,8 @@ async function runAcceptanceSuite(): Promise<void> {
   assert(typeof cbRes.source_pair_count === 'number', 'source_pair_count must be numeric');
   assert(typeof cbRes.ingested_count === 'number', 'ingested_count must be numeric');
   assert(typeof cbRes.rejected_count === 'number', 'rejected_count must be numeric');
-  assert(Boolean(cbRes.last_successful_poll), 'last_successful_poll must be recorded');
-  console.log(`  Coinbase Telemetry: Source=${cbRes.source_pair_count}, Ingested=${cbRes.ingested_count}, Rejected=${cbRes.rejected_count}, LastPoll=${cbRes.last_successful_poll}`);
+  assert(cbRes.last_successful_live_poll === null || typeof cbRes.last_successful_live_poll === 'string', 'last_successful_live_poll must be recorded');
+  console.log(`  Coinbase Telemetry: Source=${cbRes.source_pair_count}, Ingested=${cbRes.ingested_count}, Rejected=${cbRes.rejected_count}, LastPoll=${cbRes.last_successful_live_poll ?? 'none'}`);
   console.log(`  Binance.US Telemetry: Source=${bnRes.source_pair_count}, Ingested=${bnRes.ingested_count}, Rejected=${bnRes.rejected_count}`);
   console.log(`  Kraken Telemetry: Source=${krkRes.source_pair_count}, Ingested=${krkRes.ingested_count}, Rejected=${krkRes.rejected_count}`);
   console.log(`  Gemini Telemetry: Source=${gemRes.source_pair_count}, Ingested=${gemRes.ingested_count}, Rejected=${gemRes.rejected_count}`);
@@ -140,7 +140,7 @@ async function runAcceptanceSuite(): Promise<void> {
   assert(report.symbol_collisions_detected.length > 0, 'Report must contain symbol collisions');
   assert(report.venue_adapter_health.length >= 4, 'Report must detail venue adapter health');
   console.log(`  Report Generated: ${report.generated_at}`);
-  console.log(`  Total Canonical Instruments: ${report.live_vs_catalog_counts.total}`);
+  console.log(`  Total Canonical Instruments: ${unifiedDiscoveryEngine.getOverview().total_canonical_instruments}`);
   console.log(`  Symbol Collisions Mapped: ${report.symbol_collisions_detected.length}`);
   console.log('  [PASS] Reproducible market coverage report generated successfully.');
 

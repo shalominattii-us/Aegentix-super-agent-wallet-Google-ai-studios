@@ -42,7 +42,7 @@ export class StaleObservationDetector {
     structure: MarketStructure,
     observedTimestampIso: string,
     asOfTimestampIso: string = new Date().toISOString()
-  ): { status: FreshnessStatus; is_stale: boolean; age_seconds: number; ttl_seconds: number } {
+  ): { status: FreshnessStatus; isStale: boolean; ageSeconds: number; ttlSeconds: number } {
     const observedMs = new Date(observedTimestampIso).getTime();
     const asOfMs = new Date(asOfTimestampIso).getTime();
     const ageSeconds = Math.max(0, Math.floor((asOfMs - observedMs) / 1000));

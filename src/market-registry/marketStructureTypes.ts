@@ -88,7 +88,7 @@ export interface BrokerRoutedMarketProfile {
     spread_bps: number;
     quoted_at: string;
   };
-  retail_access_tier: 'standard_cash' | 'margin_tier_1' | 'margin_tier_2';
+  retail_access_tier: 'standard_cash' | 'standard_crypto' | 'margin_tier_1' | 'margin_tier_2';
   observed_origin: EvidenceOrigin;
 }
 
