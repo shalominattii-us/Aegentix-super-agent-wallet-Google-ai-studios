@@ -64,7 +64,7 @@ export const InstitutionalTradingSuite: React.FC<InstitutionalTradingSuiteProps>
   const [isVerifyingStep, setIsVerifyingStep] = useState<string | null>(null);
 
   // Live telemetry (no Math.random PnL/TPS simulation ticker)
-  const [livePnlUsd] = useState(0.00);
+  const [livePnlUsd, setLivePnlUsd] = useState(0);
   const [activeTps] = useState(0);
 
   const handleTogglePlaybook = (id: string) => {
@@ -136,48 +136,20 @@ export const InstitutionalTradingSuite: React.FC<InstitutionalTradingSuiteProps>
         }),
       });
       const data = await res.json();
-      if (data.success) {
-        const netProfit = data.netProfitUsd || (sig.expectedAlphaBps * 2.5);
-        setLivePnlUsd(prev => prev + netProfit);
+      const reportedProfit = typeof data.netProfitUsd === 'number' ? data.netProfitUsd : null;
+      if (data.executed === true && reportedProfit !== null) {
+        setLivePnlUsd(prev => prev + reportedProfit);
         setSignals(prev =>
           prev.map(s => (s.id === sig.id ? { ...s, status: 'FILLED' } : s))
         );
         if (onNotify) {
-          onNotify(`🎯 Signal ${sig.id} Filled on-chain! Tx: ${data.txHash?.slice(0, 12)}... (Ledger #${data.ledgerIndex || '107920423'}). Alpha: +$${netProfit.toFixed(2)} USD`, 'SUCCESS');
+          onNotify(`Signal ${sig.id} reported an execution. Profit ${reportedProfit}.`, 'SUCCESS');
         }
-      } else {
-        throw new Error(data.error || 'OmniCyberDex dispatch error');
+      } else if (onNotify) {
+        onNotify(`Signal ${sig.id} was not executed. Profit stays ${reportedProfit === null ? 'unknown' : reportedProfit}.`, 'INFO');
       }
-    } catch {
-      // Fallback to agent tool call execution
-      try {
-        const fbRes = await fetch('/api/agent/execute', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            signalId: sig.id,
-            signal: {
-              pair: sig.pair,
-              action: sig.direction.includes('BUY') ? 'BUY' : 'SELL',
-              expectedProfitUsd: sig.expectedAlphaBps * 2.5,
-              confidence: sig.confidencePct / 100,
-              route: `${sig.pair} Cross-Arbitrage`,
-              dexVenue: sig.signalSources[1] || 'XRPL',
-            },
-          }),
-        });
-        const fbData = await fbRes.json();
-        const pnl = sig.expectedAlphaBps * 2.5;
-        setLivePnlUsd(prev => prev + pnl);
-        setSignals(prev =>
-          prev.map(s => (s.id === sig.id ? { ...s, status: 'FILLED' } : s))
-        );
-        if (onNotify) {
-          onNotify(`🎯 Signal ${sig.id} Filled via Agent Tool Call! Realized Alpha: +$${pnl.toFixed(2)}`, 'SUCCESS');
-        }
-      } catch (e: any) {
-        if (onNotify) onNotify(`Execution failed: ${e.message}`, 'ALERT');
-      }
+    } catch (e: any) {
+      if (onNotify) onNotify(`Execution was not completed: ${e.message}`, 'ALERT');
     } finally {
       setExecutingSignalId(null);
     }

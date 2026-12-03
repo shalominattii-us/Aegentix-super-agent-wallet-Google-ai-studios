@@ -115,7 +115,7 @@ XAMAN_API_SECRET=`}</pre>
           </p>
           {readiness && (
             <ul className="text-sm text-slate-300 list-disc pl-5 space-y-1">
-              {readiness.unconfigured.slice(0, 4).map((item) => (
+              {(readiness.unconfigured ?? []).slice(0, 4).map((item) => (
                 <li key={item}>{item}</li>
               ))}
             </ul>
