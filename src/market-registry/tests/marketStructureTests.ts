@@ -110,10 +110,10 @@ export async function runMarketStructureTests(): Promise<{ passed: number; faile
   const evalStale = StaleObservationDetector.evaluateFreshness('CLOB', tStale);
   const evalExpired = StaleObservationDetector.evaluateFreshness('CLOB', tExpired);
 
-  assert(evalFresh.status === 'FRESH' && !evalFresh.isStale, '2s old CLOB must be FRESH');
-  assert(evalAging.status === 'AGING' && !evalAging.isStale, '10s old CLOB must be AGING');
-  assert(evalStale.status === 'STALE' && evalStale.isStale, '20s old CLOB must be STALE');
-  assert(evalExpired.status === 'EXPIRED' && evalExpired.isStale, '60s old CLOB must be EXPIRED');
+  assert(evalFresh.status === 'FRESH' && !evalFresh.is_stale, '2s old CLOB must be FRESH');
+  assert(evalAging.status === 'AGING' && !evalAging.is_stale, '10s old CLOB must be AGING');
+  assert(evalStale.status === 'STALE' && evalStale.is_stale, '20s old CLOB must be STALE');
+  assert(evalExpired.status === 'EXPIRED' && evalExpired.is_stale, '60s old CLOB must be EXPIRED');
   passed++;
   console.log('  [PASS] 6.6: StaleObservationDetector multi-tier freshness SLA evaluation verified.');
 
