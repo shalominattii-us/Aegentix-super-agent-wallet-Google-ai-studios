@@ -220,6 +220,8 @@ export interface QuoteCurrencyDiscoveryMeta {
   primary_chains: string[];
   redemption_mechanism: string;
   reserve_type: string;
+  jurisdiction: string;
   sovereign_treasury_eligible: boolean;
+  is_treasury_approved: boolean;
   notes: string;
 }
