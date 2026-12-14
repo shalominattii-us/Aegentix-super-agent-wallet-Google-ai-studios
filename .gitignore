@@ -29,6 +29,8 @@ server.ts.bak*
 /workspaces/
 /memory/
 nava_audit.jsonl
+demo/state.json
+demo/state.json.tmp
 server.ts.orig
 server.ts.rej
 

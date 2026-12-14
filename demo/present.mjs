@@ -1,9 +1,16 @@
 import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { TreasuryService, EOC_ISSUER } from "../treasury/index.mjs";
 import { validateEnvelope, listSchemas } from "../control-plane/schema-registry.mjs";
 import { QuotaGuard, StallMonitorGuard } from "../control-plane/quota-guard.mjs";
 
 const PORT = Number(process.env.PORT || 4173);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const STATE_FILE = process.env.DEMO_STATE_FILE
+  ? path.resolve(process.env.DEMO_STATE_FILE)
+  : path.join(__dirname, "state.json");
 
 // Boot real EOC Treasury + Control Plane state for live presentation
 const treasury = new TreasuryService();
@@ -19,14 +26,59 @@ treasury.registerAccount({
   xrplAddress: "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
   allowlist: ["rLHzPsX6oXkzU2qL12kHCH8G8cnZv1rBJh"],
 });
-treasury.ledger.recordEntry({
-  debitAccount: "treasury:cold",
-  creditAccount: "treasury:hot",
-  amountEoc: 10000,
-  memo: "Initial EOC treasury allocation",
-  approvalId: "genesis-001",
-});
+
 let demoSeq = 0;
+
+function saveState() {
+  const payload = {
+    version: 1,
+    demoSeq,
+    entries: treasury.getEntries(),
+    updatedAt: new Date().toISOString(),
+  };
+  fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
+  const tmpFile = `${STATE_FILE}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(payload, null, 2) + "\n", "utf8");
+  fs.renameSync(tmpFile, STATE_FILE);
+}
+
+function loadOrSeedState() {
+  if (fs.existsSync(STATE_FILE)) {
+    const raw = fs.readFileSync(STATE_FILE, "utf8");
+    const saved = JSON.parse(raw);
+    if (Array.isArray(saved.entries) && saved.entries.length > 0) {
+      for (const entry of saved.entries) {
+        const replayed = treasury.ledger.recordEntry({
+          debitAccount: entry.debitAccount,
+          creditAccount: entry.creditAccount,
+          amountEoc: entry.amountEoc,
+          memo: entry.memo ?? "",
+          approvalId: entry.approvalId,
+          timestamp: entry.timestamp,
+        });
+        if (entry.entryHash && replayed.entryHash !== entry.entryHash) {
+          throw new Error(`Persisted ledger hash mismatch at seq ${entry.seq}`);
+        }
+      }
+      const check = treasury.verifyLedger();
+      if (!check.valid) {
+        throw new Error(`Persisted ledger failed verification: ${check.errors.join("; ")}`);
+      }
+      demoSeq = Number.isInteger(saved.demoSeq) ? saved.demoSeq : Math.max(0, saved.entries.length - 1);
+      return;
+    }
+  }
+  treasury.ledger.recordEntry({
+    debitAccount: "treasury:cold",
+    creditAccount: "treasury:hot",
+    amountEoc: 10000,
+    memo: "Initial EOC treasury allocation",
+    approvalId: "genesis-001",
+  });
+  saveState();
+}
+
+loadOrSeedState();
 
 const quota = new QuotaGuard({ failureThreshold: 3, baseCooldownMs: 5000 });
 const stall = new StallMonitorGuard({ maxConsecutiveNudges: 3, dedupWindowMs: 60000 });
@@ -165,6 +217,7 @@ const server = http.createServer(async (req, res) => {
         now: now + 1000,
       });
       const out = treasury.executeApprovedTransfer({ receipt: step.receipt, now: now + 2000 });
+      saveState();
       return sendJson(res, 200, { ok: true, unsignedIntent: out.intent, ledgerEntry: out.ledgerEntry, chainValid: treasury.verifyLedger().valid });
     } catch (e) {
       return sendJson(res, 400, { ok: false, error: e.message });
