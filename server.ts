@@ -52,6 +52,14 @@ import { apexLiveApiManager } from './src/utils/apexLegendsLiveApiBridge.ts';
 
 dotenv.config();
 
+// Global crash isolation guards — prevents uncaught async errors in background polling ticks from crashing Node
+process.on('uncaughtException', (err) => {
+  console.error('[server.ts] UncaughtException intercepted (process kept alive):', err?.stack || err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[server.ts] UnhandledRejection intercepted (process kept alive):', reason);
+});
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -160,6 +168,39 @@ async function callProxyToSovereignCompliance(params: {
 const app = express();
 app.use(express.json());
 app.use(xamanResearchGuard);
+
+// Global operator auth guard for mutating /api/* routes (constant-time Bearer / x-operator-token check)
+const PUBLIC_API_MUTATION_PREFIXES = ['/api/auth/', '/api/health', '/api/status'];
+function constantTimeTokenMatch(provided: string, expected: string): boolean {
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+export function requireOperatorAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const configuredToken = process.env.OPERATOR_API_TOKEN || process.env.AEGENTIX_OPERATOR_TOKEN || '';
+  if (!configuredToken) {
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(401).json({ ok: false, error: 'operator_auth_unconfigured' });
+    }
+    return next();
+  }
+  const authHeader = String(req.headers.authorization || '');
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const headerToken = String(req.headers['x-operator-token'] || '').trim();
+  const candidate = bearer || headerToken;
+  if (!candidate || !constantTimeTokenMatch(candidate, configuredToken)) {
+    return res.status(401).json({ ok: false, error: 'unauthorized_operator' });
+  }
+  return next();
+}
+app.use('/api', (req, res, next) => {
+  const isMutating = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase());
+  if (!isMutating) return next();
+  const fullPath = `/api${req.path}`;
+  if (PUBLIC_API_MUTATION_PREFIXES.some((p) => fullPath.startsWith(p))) return next();
+  return requireOperatorAuth(req, res, next);
+});
 
 // Standard health endpoints for Cloud Run, load balancers & Aegentix health stack
 app.get(['/health', '/healthz', '/api/health', '/api/healthz', '/api/status'], (_req, res) => {
