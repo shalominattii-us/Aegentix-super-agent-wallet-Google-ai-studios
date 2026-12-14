@@ -7,19 +7,26 @@ const PORT = Number(process.env.PORT || 4173);
 
 // Boot real EOC Treasury + Control Plane state for live presentation
 const treasury = new TreasuryService();
-treasury.custody.registerAccount({
-  accountId: "hot-treasury-1",
+treasury.registerAccount({
+  accountId: "treasury:hot",
   tier: "hot",
-  xrplAddress: "rB2fKokBsnHCoFWLqZ89dqp2VCbVkKoY2k",
-  allowlist: ["rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe"],
+  xrplAddress: "rLHzPsX6oXkzU2qL12kHCH8G8cnZv1rBJh",
+  allowlist: ["rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH"],
 });
-treasury.ledger.append({
-  debitAccount: "sovereign-reserve",
-  creditAccount: "hot-treasury-1",
-  amountEoc: "10000",
+treasury.registerAccount({
+  accountId: "treasury:warm",
+  tier: "warm",
+  xrplAddress: "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+  allowlist: ["rLHzPsX6oXkzU2qL12kHCH8G8cnZv1rBJh"],
+});
+treasury.ledger.recordEntry({
+  debitAccount: "treasury:cold",
+  creditAccount: "treasury:hot",
+  amountEoc: 10000,
   memo: "Initial EOC treasury allocation",
   approvalId: "genesis-001",
 });
+let demoSeq = 0;
 
 const quota = new QuotaGuard({ failureThreshold: 3, baseCooldownMs: 5000 });
 const stall = new StallMonitorGuard({ maxConsecutiveNudges: 3, dedupWindowMs: 60000 });
@@ -130,34 +137,35 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, service: "aegentix-presentation-demo" });
   }
   if (url.pathname === "/api/demo/state") {
-    const check = treasury.ledger.verifyChain();
+    const check = treasury.verifyLedger();
     return sendJson(res, 200, {
-      hotBalance: treasury.ledger.getBalance("hot-treasury-1"),
-      entries: treasury.ledger.entries.length,
+      hotBalance: treasury.getBalance("treasury:hot"),
+      entries: treasury.getEntries().length,
       chainValid: check.valid,
       schemas: listSchemas(),
     });
   }
   if (url.pathname === "/api/demo/eoc-transfer" && req.method === "POST") {
     try {
-      const prop = treasury.policy.createProposal({
+      const now = Date.now();
+      const prop = treasury.proposeTransfer({
+        proposalId: `prop_demo_${++demoSeq}_${now}`,
         proposerId: "operator-1",
-        debitAccount: "hot-treasury-1",
-        creditAccount: "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
-        amountEoc: "250",
+        proposerRole: "operator",
+        sourceAccount: "treasury:hot",
+        destinationAccount: "treasury:warm",
+        amountEoc: 250,
         memo: "Live presentation transfer",
+        now,
       });
-      treasury.policy.approve(prop.proposalId, { approverId: "commander-1", role: "commander" });
-      const receipt = treasury.policy.finalize(prop.proposalId);
-      const out = treasury.custody.createUnsignedTransferIntent({
-        fromAccountId: "hot-treasury-1",
-        toAddress: "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
-        amountEoc: "250",
-        memo: "Live presentation transfer",
-        receipt,
-        ledger: treasury.ledger,
+      const step = treasury.approveTransfer({
+        proposalId: prop.proposalId,
+        approverId: "commander-1",
+        approverRole: "commander",
+        now: now + 1000,
       });
-      return sendJson(res, 200, { ok: true, unsignedIntent: out.intent, ledgerEntry: out.ledgerEntry, chainValid: treasury.ledger.verifyChain().valid });
+      const out = treasury.executeApprovedTransfer({ receipt: step.receipt, now: now + 2000 });
+      return sendJson(res, 200, { ok: true, unsignedIntent: out.intent, ledgerEntry: out.ledgerEntry, chainValid: treasury.verifyLedger().valid });
     } catch (e) {
       return sendJson(res, 400, { ok: false, error: e.message });
     }
