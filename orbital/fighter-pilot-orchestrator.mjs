@@ -13,9 +13,9 @@ export const AUTHORITY_RANK = Object.freeze({
 });
 
 export const ORBITAL_MESH_NODES = Object.freeze([
-  { id: "aegentix-edge", role: "front-door", url: "https://aegentix-edge.aegentix.workers.dev/health" },
-  { id: "aegentix-treasury-labs-mcp", role: "treasury-vault", url: "https://aegentix-treasury-labs-mcp.aegentix.workers.dev/health" },
-  { id: "sovereign-quant-paper", role: "quant-paper", url: "https://sovereign-quant-paper.aegentix.workers.dev/health" },
+  { id: "aegentix-edge", role: "front-door", url: "https://edge.aegentixcybernetics.com/health" },
+  { id: "aegentix-treasury-labs-mcp", role: "treasury-vault", url: "https://treasury.aegentixcybernetics.com/health" },
+  { id: "aegentix-starlink-mcp", role: "orbital-starlink", url: "https://starlink-edge.aegentixcybernetics.com/health" },
   { id: "aegentix-cyber-citadel", role: "citadel-assets", url: "https://citadel.aegentixcybernetics.com/health" },
 ]);
 
