@@ -20,7 +20,7 @@ export const ORBITAL_MESH_NODES = Object.freeze([
 ]);
 
 export class FighterPilotOrchestrator {
-  constructor({ callsign = "AEGENTIS-X", fetchImpl = globalThis.fetch, nodes = ORBITAL_MESH_NODES } = {}) {
+  constructor({ callsign = "AEGENTIS-X", fetchImpl = (...args) => globalThis.fetch(...args), nodes = ORBITAL_MESH_NODES } = {}) {
     this.callsign = callsign;
     this.fetchImpl = fetchImpl;
     this.nodes = nodes;
