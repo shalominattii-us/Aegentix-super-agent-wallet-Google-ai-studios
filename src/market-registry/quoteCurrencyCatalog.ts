@@ -19,6 +19,7 @@ export const INITIAL_QUOTE_CURRENCIES: Record<string, QuoteCurrencyDiscoveryMeta
     reserve_type: 'Sovereign fiat legal tender',
     jurisdiction: 'United States',
     is_treasury_approved: true,
+    sovereign_treasury_eligible: true,
     notes: 'Primary fiat liquidity quote currency across major U.S. order books.',
   },
   USDC: {
@@ -31,6 +32,7 @@ export const INITIAL_QUOTE_CURRENCIES: Record<string, QuoteCurrencyDiscoveryMeta
     reserve_type: '100% Cash deposits & short-dated US Treasury bills managed by BlackRock / BNY Mellon',
     jurisdiction: 'United States (Boston, MA)',
     is_treasury_approved: true,
+    sovereign_treasury_eligible: true,
     notes: 'Primary sovereign stablecoin reserve grade asset for AEGENTIX operations.',
   },
   USDT: {
@@ -43,6 +45,7 @@ export const INITIAL_QUOTE_CURRENCIES: Record<string, QuoteCurrencyDiscoveryMeta
     reserve_type: 'US Treasury bills, overnight reverse repo, Bitcoin, secured loans, gold',
     jurisdiction: 'British Virgin Islands / Non-US',
     is_treasury_approved: false,
+    sovereign_treasury_eligible: false,
     notes: 'CRITICAL FOR MARKET DISCOVERY: Dominates quote currency pair inventory on Binance.US, Kraken, Bitstamp, and CEX.IO. Strictly restricted from sovereign treasury holding.',
   },
   PYUSD: {
@@ -55,6 +58,7 @@ export const INITIAL_QUOTE_CURRENCIES: Record<string, QuoteCurrencyDiscoveryMeta
     reserve_type: '100% US Dollar deposits, US Treasuries, and overnight reverse repurchase agreements',
     jurisdiction: 'United States (New York, NY)',
     is_treasury_approved: true,
+    sovereign_treasury_eligible: true,
     notes: 'Approved under NYDFS Limited Purpose Trust Charter.',
   },
   GUSD: {
@@ -67,6 +71,7 @@ export const INITIAL_QUOTE_CURRENCIES: Record<string, QuoteCurrencyDiscoveryMeta
     reserve_type: 'Eligible FDIC-insured US bank deposits and overnight money market instruments',
     jurisdiction: 'United States (New York, NY)',
     is_treasury_approved: true,
+    sovereign_treasury_eligible: true,
     notes: 'NYDFS regulated trust asset; key quote currency on Gemini Marketplace.',
   },
   RLUSD: {
@@ -79,6 +84,7 @@ export const INITIAL_QUOTE_CURRENCIES: Record<string, QuoteCurrencyDiscoveryMeta
     reserve_type: '100% USD deposits, short-term US government treasuries, and cash equivalents',
     jurisdiction: 'United States (New York, NY)',
     is_treasury_approved: true,
+    sovereign_treasury_eligible: true,
     notes: 'Enterprise-grade stablecoin natively issued on XRPL and Ethereum.',
   },
   DAI: {
@@ -91,6 +97,7 @@ export const INITIAL_QUOTE_CURRENCIES: Record<string, QuoteCurrencyDiscoveryMeta
     reserve_type: 'Overcollateralized crypto collateral (ETH, WBTC) + tokenized real-world assets (US Treasuries)',
     jurisdiction: 'Decentralized / Non-sovereign smart contract protocols',
     is_treasury_approved: false,
+    sovereign_treasury_eligible: false,
     notes: 'Important for DEX discovery and cross-venue basis. Not approved for primary reserves.',
   },
   USDS: {
@@ -103,6 +110,7 @@ export const INITIAL_QUOTE_CURRENCIES: Record<string, QuoteCurrencyDiscoveryMeta
     reserve_type: 'Sky Token Allocation SubDAOs + US Treasury RWAs + Crypto Collateral',
     jurisdiction: 'Decentralized / Sky Ecosystem Governance',
     is_treasury_approved: false,
+    sovereign_treasury_eligible: false,
     notes: 'Discovery asset for upgraded Sky/Maker liquidity pools.',
   },
   FDUSD: {
@@ -115,6 +123,7 @@ export const INITIAL_QUOTE_CURRENCIES: Record<string, QuoteCurrencyDiscoveryMeta
     reserve_type: 'Segregated accounts in high-quality liquid assets (short-term US Treasuries, bank deposits)',
     jurisdiction: 'Hong Kong (Trust registered under Hong Kong Trust Ordinance)',
     is_treasury_approved: false,
+    sovereign_treasury_eligible: false,
     notes: 'Significant quote currency on global Binance venues; monitored for global market price convergence.',
   },
   USD1: {
@@ -127,6 +136,7 @@ export const INITIAL_QUOTE_CURRENCIES: Record<string, QuoteCurrencyDiscoveryMeta
     reserve_type: 'Tokenized institutional money market fund shares and cash equivalents',
     jurisdiction: 'United States (Delaware / BitGo South Dakota Trust)',
     is_treasury_approved: false,
+    sovereign_treasury_eligible: false,
     notes: 'Emerging tokenized liquidity quote currency; monitored in research tier.',
   },
 };

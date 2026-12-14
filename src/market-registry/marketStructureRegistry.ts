@@ -65,7 +65,12 @@ export class StaleObservationDetector {
       isStale = false;
     }
 
-    return { status, isStale, ageSeconds, ttlSeconds };
+    return {
+      status,
+      is_stale: isStale,
+      age_seconds: ageSeconds,
+      ttl_seconds: ttlSeconds,
+    };
   }
 }
 
@@ -281,7 +286,7 @@ export class MarketStructureRegistry {
       freshness_status: freshness.status,
       observation_timestamp: timestamp,
       freshness_ttl_seconds: ttl,
-      is_stale: freshness.isStale,
+      is_stale: freshness.is_stale,
       is_fixture: origin === 'LOCAL_FIXTURE',
       evidence_origin: origin,
       data,
@@ -338,7 +343,7 @@ export class MarketStructureRegistry {
         asOfTimestampIso
       );
       obs.freshness_status = evalRes.status;
-      obs.is_stale = evalRes.isStale;
+      obs.is_stale = evalRes.is_stale;
 
       if (evalRes.status === 'FRESH') fresh++;
       else if (evalRes.status === 'AGING') aging++;
