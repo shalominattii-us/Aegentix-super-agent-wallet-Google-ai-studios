@@ -18,6 +18,48 @@ export function computeEma(values, period) {
   return ema;
 }
 
+export function computeEmaSeries(values, period) {
+  if (!values.length) return [];
+  const k = 2 / (period + 1);
+  const series = [Number(values[0].toFixed(4))];
+  let ema = values[0];
+  for (let i = 1; i < values.length; i++) {
+    ema = values[i] * k + ema * (1 - k);
+    series.push(Number(ema.toFixed(4)));
+  }
+  return series;
+}
+
+export function computeSupportResistance(candles) {
+  if (!Array.isArray(candles) || !candles.length) {
+    return { support: 0, resistance: 0 };
+  }
+  const recent = candles.slice(-40);
+  const lastClose = recent[recent.length - 1].close;
+  const swingLows = [];
+  const swingHighs = [];
+  for (let i = 1; i < recent.length - 1; i++) {
+    if (recent[i].low <= recent[i - 1].low && recent[i].low <= recent[i + 1].low) {
+      swingLows.push(recent[i].low);
+    }
+    if (recent[i].high >= recent[i - 1].high && recent[i].high >= recent[i + 1].high) {
+      swingHighs.push(recent[i].high);
+    }
+  }
+  const belowLows = swingLows.filter((v) => v <= lastClose);
+  const aboveHighs = swingHighs.filter((v) => v >= lastClose);
+  const support = belowLows.length
+    ? Math.max(...belowLows.slice(-3))
+    : Math.min(...recent.map((c) => c.low));
+  const resistance = aboveHighs.length
+    ? Math.min(...aboveHighs.slice(-3))
+    : Math.max(...recent.map((c) => c.high));
+  return {
+    support: Number(support.toFixed(4)),
+    resistance: Number(resistance.toFixed(4)),
+  };
+}
+
 export function computeRsi(closes, period = 14) {
   if (closes.length <= period) return 50;
   let gains = 0;
@@ -96,6 +138,7 @@ export function evaluateTrendAndDecision({
     ema9: Number(ema9.toFixed(4)),
     ema21: Number(ema21.toFixed(4)),
     rsi14: Number(rsi14.toFixed(2)),
+    atr14: Number(atr14.toFixed(4)),
     atrPct: Number(atrPct.toFixed(2)),
     grossTargetPct: Number(grossTargetPct.toFixed(2)),
     netEdgeAfterFeesPct: Number(netEdgePct.toFixed(2)),
@@ -141,4 +184,61 @@ export async function analyzeLivePair(pair, { trancheUsd = 50, granularity = 900
   }
 
   return evaluateTrendAndDecision({ pair, candles, trancheUsd, baseIncrement, quoteIncrement });
+}
+
+export async function analyzeChartData(
+  pair,
+  { granularity = 900, trancheUsd = 50, fetchImpl = (...a) => globalThis.fetch(...a) } = {}
+) {
+  const headers = { "User-Agent": "aegentix-market-analyzer/1.0", Accept: "application/json" };
+  const [candlesRes, productRes] = await Promise.all([
+    fetchImpl(
+      `https://api.exchange.coinbase.com/products/${encodeURIComponent(pair)}/candles?granularity=${granularity}`,
+      { headers }
+    ),
+    fetchImpl(`https://api.exchange.coinbase.com/products/${encodeURIComponent(pair)}`, { headers }),
+  ]);
+
+  if (!candlesRes.ok) {
+    return { ok: false, pair, granularity, error: `coinbase_candles_http_${candlesRes.status}` };
+  }
+  const raw = await candlesRes.json();
+  // Coinbase returns [time, low, high, open, close, volume] newest-first -> reverse to oldest-first
+  const candles = (Array.isArray(raw) ? raw : [])
+    .slice(0, 80)
+    .reverse()
+    .map((r) => ({
+      time: r[0],
+      low: Number(r[1]),
+      high: Number(r[2]),
+      open: Number(r[3]),
+      close: Number(r[4]),
+      volume: Number(r[5]),
+    }));
+
+  let baseIncrement = "0.00000001";
+  let quoteIncrement = "0.01";
+  if (productRes.ok) {
+    const prod = await productRes.json();
+    if (prod.base_increment) baseIncrement = prod.base_increment;
+    if (prod.quote_increment) quoteIncrement = prod.quote_increment;
+  }
+
+  const closes = candles.map((c) => c.close);
+  const ema9Series = computeEmaSeries(closes, 9);
+  const ema21Series = computeEmaSeries(closes, 21);
+  const { support, resistance } = computeSupportResistance(candles);
+  const analysis = evaluateTrendAndDecision({ pair, candles, trancheUsd, baseIncrement, quoteIncrement });
+
+  return {
+    ok: true,
+    pair,
+    granularity,
+    candles,
+    ema9Series,
+    ema21Series,
+    support,
+    resistance,
+    analysis,
+  };
 }
