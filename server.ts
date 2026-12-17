@@ -120,6 +120,7 @@ async function callProxyToSovereignCompliance(params: {
 
   let lastError = '';
   for (const ep of candidateEndpoints) {
+    let successfulResponseReceived = false;
     try {
       const resp = await fetch(ep.url, {
         method: 'POST',
@@ -133,6 +134,7 @@ async function callProxyToSovereignCompliance(params: {
         lastError = `Bridge HTTP ${resp.status}`;
         continue;
       }
+      successfulResponseReceived = true;
 
       let result: any = await resp.json();
       if (result && typeof result === 'object' && result.result) result = result.result;
@@ -166,11 +168,10 @@ async function callProxyToSovereignCompliance(params: {
         bridge_url: ep.url,
       };
     } catch (err: any) {
-      // A successful HTTP response with invalid proof is terminal: never try a
-      // different endpoint after receiving a malformed or denied attestation.
-      if (err?.message?.includes('attestation') || err?.message?.includes('explicitly approve')) {
-        throw err;
-      }
+      // Any successful HTTP response is authoritative for this request. A malformed
+      // body, denied decision, or invalid proof must be terminal; probing another
+      // endpoint could repeat a privileged compliance operation.
+      if (successfulResponseReceived) throw err;
       lastError = err?.message || 'Compliance bridge request failed';
     }
   }
