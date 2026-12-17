@@ -92,6 +92,7 @@ async function callProxyToSovereignCompliance(params: {
   actor_id?: string;
   action_type?: string;
   context?: Record<string, any>;
+  bridge_url?: string; // accepted for API compatibility but deliberately ignored; only operator-configured destination is trusted
 }): Promise<SovereignComplianceResult> {
   const actorId = params.actor_id || 'actor-001';
   const actionType = params.action_type || 'REBALANCE';
