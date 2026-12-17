@@ -107,7 +107,7 @@ async function callProxyToSovereignCompliance(params: {
   if (bridgeUrl.protocol !== 'https:' && !(bridgeUrl.protocol === 'http:' && isLoopback)) {
     throw new Error('Compliance bridge must use HTTPS (HTTP is allowed only for loopback)');
   }
-  const baseUrl = bridgeUrl.toString().replace(/\\/+$/, '');
+  const baseUrl = bridgeUrl.toString().replace(/\/+$/, '');
 
   const payload = { actor_id: actorId, action_type: actionType, context };
   const candidateEndpoints = [
