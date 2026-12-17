@@ -92,26 +92,29 @@ async function callProxyToSovereignCompliance(params: {
   actor_id?: string;
   action_type?: string;
   context?: Record<string, any>;
-  bridge_url?: string;
 }): Promise<SovereignComplianceResult> {
-  const masterActorId = 'actor-001';
-  const actorId = params.actor_id || masterActorId;
+  const actorId = params.actor_id || 'actor-001';
   const actionType = params.action_type || 'REBALANCE';
   const context = params.context || {};
-  const bridgeUrl = (params.bridge_url || configuredBridgeUrl).replace(/\/+$/, '');
+  const bridgeUrl = new URL(configuredBridgeUrl);
 
-  const payload = {
-    actor_id: actorId,
-    action_type: actionType,
-    context,
-  };
+  // Do not allow request-body URLs to redirect privileged compliance requests.
+  if (bridgeUrl.username || bridgeUrl.password || bridgeUrl.search || bridgeUrl.hash) {
+    throw new Error('Configured compliance bridge URL is invalid');
+  }
+  const isLoopback = ['localhost', '127.0.0.1', '::1'].includes(bridgeUrl.hostname);
+  if (bridgeUrl.protocol !== 'https:' && !(bridgeUrl.protocol === 'http:' && isLoopback)) {
+    throw new Error('Compliance bridge must use HTTPS (HTTP is allowed only for loopback)');
+  }
+  const baseUrl = bridgeUrl.toString().replace(/\\/+$/, '');
 
+  const payload = { actor_id: actorId, action_type: actionType, context };
   const candidateEndpoints = [
-    { url: `${bridgeUrl}/proxy_to_sovereign_compliance`, body: payload },
-    { url: `${bridgeUrl}/tools/call`, body: { name: 'proxy_to_sovereign_compliance', arguments: payload } },
-    { url: `${bridgeUrl}/call`, body: { name: 'proxy_to_sovereign_compliance', arguments: payload } },
-    { url: `${bridgeUrl}/proxy_compliance`, body: payload },
-    { url: `${bridgeUrl}/nanotransaction`, body: payload },
+    { url: `${baseUrl}/proxy_to_sovereign_compliance`, body: payload },
+    { url: `${baseUrl}/tools/call`, body: { name: 'proxy_to_sovereign_compliance', arguments: payload } },
+    { url: `${baseUrl}/call`, body: { name: 'proxy_to_sovereign_compliance', arguments: payload } },
+    { url: `${baseUrl}/proxy_compliance`, body: payload },
+    { url: `${baseUrl}/nanotransaction`, body: payload },
   ];
 
   let lastError = '';
@@ -122,47 +125,55 @@ async function callProxyToSovereignCompliance(params: {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(ep.body),
         signal: AbortSignal.timeout(3500),
+        redirect: 'error',
       });
 
-      if (resp.ok) {
-        let result = await resp.json();
-        if (result.result) result = result.result;
-        else if (Array.isArray(result.content) && result.content[0]?.text) {
-          try {
-            result = JSON.parse(result.content[0].text);
-          } catch {
-            result = result.content[0].text;
-          }
-        }
-
-        const hmac_signature =
-          result.hmac_signature ||
-          result.signature ||
-          result.hash ||
-          result.verification_hash ||
-          result.block?.hash ||
-          `rog-hmac-${crypto.randomBytes(16).toString('hex')}`;
-
-        return {
-          success: true,
-          hmac_signature,
-          audit_id: result.audit_id || (result.block?.height ? `audit-${result.block.height}` : `audit-${Date.now()}`),
-          nanotransaction_id: result.nanotransaction_id || result.id || `nano-${crypto.randomBytes(6).toString('hex')}`,
-          block_height: result.block_height || result.chain_height || result.block?.height,
-          integrity_score: result.integrity_score ?? 100.0,
-          risk_level: result.risk_level || 'LOW',
-          raw: result,
-          bridge_url: ep.url,
-        };
-      } else {
-        lastError = `Bridge HTTP ${resp.status}: ${(await resp.text()).slice(0, 200)}`;
+      if (!resp.ok) {
+        lastError = `Bridge HTTP ${resp.status}`;
+        continue;
       }
+
+      let result: any = await resp.json();
+      if (result && typeof result === 'object' && result.result) result = result.result;
+      if (result && Array.isArray(result.content) && result.content[0]?.text) {
+        result = JSON.parse(result.content[0].text);
+      }
+      if (!result || typeof result !== 'object' || Array.isArray(result)) {
+        throw new Error('Compliance bridge returned a malformed attestation');
+      }
+
+      const approved = result.status === 'APPROVED' || result.gate_approved === true;
+      const signature = result.hmac_signature || result.signature ||
+        result.verification_hash || result.hash || result.block?.hash;
+      if (!approved) throw new Error('Compliance bridge did not explicitly approve the request');
+      if (typeof signature !== 'string' || !/^[a-f0-9]{64}$/i.test(signature)) {
+        throw new Error('Compliance bridge did not return a valid 32-byte hexadecimal attestation');
+      }
+
+      return {
+        success: true,
+        hmac_signature: signature,
+        audit_id: typeof result.audit_id === 'string' ? result.audit_id : undefined,
+        nanotransaction_id: typeof result.nanotransaction_id === 'string'
+          ? result.nanotransaction_id : undefined,
+        block_height: Number.isSafeInteger(result.block_height) ? result.block_height
+          : Number.isSafeInteger(result.chain_height) ? result.chain_height
+          : Number.isSafeInteger(result.block?.height) ? result.block.height : undefined,
+        integrity_score: typeof result.integrity_score === 'number' ? result.integrity_score : undefined,
+        risk_level: typeof result.risk_level === 'string' ? result.risk_level : undefined,
+        raw: result,
+        bridge_url: ep.url,
+      };
     } catch (err: any) {
-      lastError = err.message || 'Connection refused';
+      // A successful HTTP response with invalid proof is terminal: never try a
+      // different endpoint after receiving a malformed or denied attestation.
+      if (err?.message?.includes('attestation') || err?.message?.includes('explicitly approve')) {
+        throw err;
+      }
+      lastError = err?.message || 'Compliance bridge request failed';
     }
   }
-
-  throw new Error(`ROG Gemini Bridge (:8081) proxy_to_sovereign_compliance unreachable: ${lastError}`);
+  throw new Error(`Compliance bridge unavailable or failed verification: ${lastError}`);
 }
 
 const app = express();
